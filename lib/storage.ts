@@ -5,7 +5,15 @@ import type {
   ClienteDisplay,
   ServicoDisplay,
   Costureira,
+  ServicoWithClient,
+  ServicoUpdate,
 } from "./types";
+import { logError } from "./logger";
+import {
+  StorageReadError,
+  StorageWriteError,
+  StorageDeleteError,
+} from "./errors";
 
 // Funções auxiliares para converter entre DB e Display
 function clienteToDisplay(cliente: Cliente): ClienteDisplay {
@@ -50,8 +58,12 @@ export const storage = {
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("Erro ao buscar clientes:", error);
-      return [];
+      logError("Erro ao buscar clientes", error, { operation: "getClientes" });
+      throw new StorageReadError(
+        "Falha ao buscar clientes",
+        "getClientes",
+        error
+      );
     }
 
     return (data || []).map(clienteToDisplay);
@@ -66,8 +78,16 @@ export const storage = {
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.error("Erro ao buscar clientes:", error);
-      return [];
+      logError("Erro ao buscar clientes", error, {
+        operation: "searchClientes",
+        query,
+      });
+      throw new StorageReadError(
+        "Falha ao buscar clientes",
+        "searchClientes",
+        error,
+        { query }
+      );
     }
 
     return (data || []).map(clienteToDisplay);
@@ -76,7 +96,7 @@ export const storage = {
   addCliente: async (cliente: {
     nomeCompleto: string;
     celular: string;
-  }): Promise<ClienteDisplay | null> => {
+  }): Promise<ClienteDisplay> => {
     const supabase = createClient();
     const { data, error } = await supabase
       .from("clients")
@@ -88,23 +108,46 @@ export const storage = {
       .single();
 
     if (error) {
-      console.error("Erro ao adicionar cliente:", error);
-      return null;
+      logError("Erro ao adicionar cliente", error, {
+        operation: "addCliente",
+        cliente,
+      });
+      throw new StorageWriteError(
+        "Falha ao adicionar cliente",
+        "addCliente",
+        error,
+        { cliente }
+      );
+    }
+
+    if (!data) {
+      throw new StorageWriteError(
+        "Dados não retornados após inserção",
+        "addCliente",
+        undefined,
+        { cliente }
+      );
     }
 
     return clienteToDisplay(data);
   },
 
-  deleteCliente: async (id: string): Promise<boolean> => {
+  deleteCliente: async (id: string): Promise<void> => {
     const supabase = createClient();
     const { error } = await supabase.from("clients").delete().eq("id", id);
 
     if (error) {
-      console.error("Erro ao deletar cliente:", error);
-      return false;
+      logError("Erro ao deletar cliente", error, {
+        operation: "deleteCliente",
+        clienteId: id,
+      });
+      throw new StorageDeleteError(
+        "Falha ao deletar cliente",
+        "deleteCliente",
+        error,
+        { clienteId: id }
+      );
     }
-
-    return true;
   },
 
   // Costureiras
@@ -117,14 +160,20 @@ export const storage = {
       .order("name", { ascending: true });
 
     if (error) {
-      console.error("Erro ao buscar costureiras:", error);
-      return [];
+      logError("Erro ao buscar costureiras", error, {
+        operation: "getCostureiras",
+      });
+      throw new StorageReadError(
+        "Falha ao buscar costureiras",
+        "getCostureiras",
+        error
+      );
     }
 
     return data || [];
   },
 
-  addCostureira: async (name: string): Promise<Costureira | null> => {
+  addCostureira: async (name: string): Promise<Costureira> => {
     const supabase = createClient();
     const { data, error } = await supabase
       .from("costureiras")
@@ -133,14 +182,31 @@ export const storage = {
       .single();
 
     if (error) {
-      console.error("Erro ao adicionar costureira:", error);
-      return null;
+      logError("Erro ao adicionar costureira", error, {
+        operation: "addCostureira",
+        name,
+      });
+      throw new StorageWriteError(
+        "Falha ao adicionar costureira",
+        "addCostureira",
+        error,
+        { name }
+      );
+    }
+
+    if (!data) {
+      throw new StorageWriteError(
+        "Dados não retornados após inserção",
+        "addCostureira",
+        undefined,
+        { name }
+      );
     }
 
     return data;
   },
 
-  updateCostureira: async (id: string, name: string): Promise<boolean> => {
+  updateCostureira: async (id: string, name: string): Promise<void> => {
     const supabase = createClient();
     const { error } = await supabase
       .from("costureiras")
@@ -148,14 +214,21 @@ export const storage = {
       .eq("id", id);
 
     if (error) {
-      console.error("Erro ao atualizar costureira:", error);
-      return false;
+      logError("Erro ao atualizar costureira", error, {
+        operation: "updateCostureira",
+        costureiraId: id,
+        name,
+      });
+      throw new StorageWriteError(
+        "Falha ao atualizar costureira",
+        "updateCostureira",
+        error,
+        { costureiraId: id, name }
+      );
     }
-
-    return true;
   },
 
-  deleteCostureira: async (id: string): Promise<boolean> => {
+  deleteCostureira: async (id: string): Promise<void> => {
     const supabase = createClient();
     // Soft delete - just mark as inactive
     const { error } = await supabase
@@ -164,11 +237,17 @@ export const storage = {
       .eq("id", id);
 
     if (error) {
-      console.error("Erro ao deletar costureira:", error);
-      return false;
+      logError("Erro ao deletar costureira", error, {
+        operation: "deleteCostureira",
+        costureiraId: id,
+      });
+      throw new StorageDeleteError(
+        "Falha ao deletar costureira",
+        "deleteCostureira",
+        error,
+        { costureiraId: id }
+      );
     }
-
-    return true;
   },
 
   // Serviços
@@ -187,11 +266,15 @@ export const storage = {
       .order("deadline", { ascending: true });
 
     if (error) {
-      console.error("Erro ao buscar serviços:", error);
-      return [];
+      logError("Erro ao buscar serviços", error, { operation: "getServicos" });
+      throw new StorageReadError(
+        "Falha ao buscar serviços",
+        "getServicos",
+        error
+      );
     }
 
-    return (data || []).map((s: any) =>
+    return (data || []).map((s: ServicoWithClient) =>
       servicoToDisplay(s, s.clients?.full_name || "Cliente desconhecido")
     );
   },
@@ -202,15 +285,23 @@ export const storage = {
     detalhesAdicionais: string;
     costureira?: string;
     prazo: string;
-  }): Promise<ServicoDisplay | null> => {
+  }): Promise<ServicoDisplay> => {
     const supabase = createClient();
 
     // Buscar nome do cliente
-    const { data: clientData } = await supabase
+    const { data: clientData, error: clientError } = await supabase
       .from("clients")
       .select("full_name")
       .eq("id", servico.clienteId)
       .single();
+
+    if (clientError) {
+      logError("Erro ao buscar cliente para serviço", clientError, {
+        operation: "addServico",
+        clienteId: servico.clienteId,
+      });
+      // Não falhamos aqui, apenas usamos nome padrão
+    }
 
     const { data, error } = await supabase
       .from("services")
@@ -226,8 +317,25 @@ export const storage = {
       .single();
 
     if (error) {
-      console.error("Erro ao adicionar serviço:", error);
-      return null;
+      logError("Erro ao adicionar serviço", error, {
+        operation: "addServico",
+        servico,
+      });
+      throw new StorageWriteError(
+        "Falha ao adicionar serviço",
+        "addServico",
+        error,
+        { servico }
+      );
+    }
+
+    if (!data) {
+      throw new StorageWriteError(
+        "Dados não retornados após inserção",
+        "addServico",
+        undefined,
+        { servico }
+      );
     }
 
     return servicoToDisplay(
@@ -239,10 +347,10 @@ export const storage = {
   updateServico: async (
     id: string,
     updates: Partial<ServicoDisplay>
-  ): Promise<boolean> => {
+  ): Promise<void> => {
     const supabase = createClient();
 
-    const dbUpdates: any = {};
+    const dbUpdates: ServicoUpdate = {};
     if (updates.tiposServico) dbUpdates.service_types = updates.tiposServico;
     if (updates.detalhesAdicionais)
       dbUpdates.additional_details = updates.detalhesAdicionais;
@@ -250,7 +358,10 @@ export const storage = {
       dbUpdates.costureira = updates.costureira;
     if (updates.prazo) dbUpdates.deadline = updates.prazo;
     if (updates.status) {
-      const statusMap = {
+      const statusMap: Record<
+        "pendente" | "em-andamento" | "concluido",
+        "pending" | "in-progress" | "completed"
+      > = {
         pendente: "pending",
         "em-andamento": "in-progress",
         concluido: "completed",
@@ -264,22 +375,35 @@ export const storage = {
       .eq("id", id);
 
     if (error) {
-      console.error("Erro ao atualizar serviço:", error);
-      return false;
+      logError("Erro ao atualizar serviço", error, {
+        operation: "updateServico",
+        servicoId: id,
+        updates,
+      });
+      throw new StorageWriteError(
+        "Falha ao atualizar serviço",
+        "updateServico",
+        error,
+        { servicoId: id, updates }
+      );
     }
-
-    return true;
   },
 
-  deleteServico: async (id: string): Promise<boolean> => {
+  deleteServico: async (id: string): Promise<void> => {
     const supabase = createClient();
     const { error } = await supabase.from("services").delete().eq("id", id);
 
     if (error) {
-      console.error("Erro ao deletar serviço:", error);
-      return false;
+      logError("Erro ao deletar serviço", error, {
+        operation: "deleteServico",
+        servicoId: id,
+      });
+      throw new StorageDeleteError(
+        "Falha ao deletar serviço",
+        "deleteServico",
+        error,
+        { servicoId: id }
+      );
     }
-
-    return true;
   },
 };

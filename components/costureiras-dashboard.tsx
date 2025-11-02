@@ -25,6 +25,7 @@ import { format, isPast, isToday, isTomorrow } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { CostureiraManager } from "./costureira-manager";
 import { toast } from "sonner";
+import { logError } from "@/lib/logger";
 
 interface CostureiraStats {
   nome: string;
@@ -114,7 +115,9 @@ export function CostureirasDashboard() {
         }
       } catch (error) {
         if (!cancelled) {
-          console.error("Error loading data:", error);
+          logError("Error loading data", error, {
+            component: "CostureirasDashboard",
+          });
           setLoading(false);
         }
       }
@@ -230,13 +233,12 @@ export function CostureirasDashboard() {
     setDragOverCostureira(null);
 
     // Update service in database
-    const success = await storage.updateServico(draggedService.id, {
-      costureira: costureiraNome,
-    });
-
-    if (success) {
+    try {
+      await storage.updateServico(draggedService.id, {
+        costureira: costureiraNome,
+      });
       toast.success(`Serviço movido para ${novaCostureira}`);
-    } else {
+    } catch {
       // Rollback on error
       setStats(previousStats);
       toast.error("Não foi possível reatribuir o serviço");

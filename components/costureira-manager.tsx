@@ -24,6 +24,17 @@ import { Plus, Pencil, Trash2, UserCircle } from "lucide-react";
 import { storage } from "@/lib/storage";
 import type { Costureira } from "@/lib/types";
 import { toast } from "sonner";
+import { logError } from "@/lib/logger";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function CostureiraManager() {
   const [costureiras, setCostureiras] = useState<Costureira[]>([]);
@@ -32,6 +43,8 @@ export function CostureiraManager() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [costureiraToDelete, setCostureiraToDelete] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +59,9 @@ export function CostureiraManager() {
         }
       } catch (error) {
         if (!cancelled) {
-          console.error("Error loading costureiras:", error);
+          logError("Error loading costureiras", error, {
+            component: "CostureiraManager",
+          });
           setLoading(false);
         }
       }
@@ -72,10 +87,10 @@ export function CostureiraManager() {
       );
       handleClose();
 
-      const success = await storage.updateCostureira(editingId, name.trim());
-      if (success) {
+      try {
+        await storage.updateCostureira(editingId, name.trim());
         toast.success("As informações foram atualizadas com sucesso.");
-      } else {
+      } catch {
         setCostureiras(previousCostureiras);
         toast.error("Não foi possível atualizar a costureira.");
       }
@@ -99,19 +114,27 @@ export function CostureiraManager() {
     setDialogOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Tem certeza que deseja remover esta costureira?")) return;
+  const handleDeleteClick = (id: string) => {
+    setCostureiraToDelete(id);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!costureiraToDelete) return;
 
     const previousCostureiras = [...costureiras];
-    setCostureiras(costureiras.filter((c) => c.id !== id));
+    setCostureiras(costureiras.filter((c) => c.id !== costureiraToDelete));
 
-    const success = await storage.deleteCostureira(id);
-    if (success) {
+    try {
+      await storage.deleteCostureira(costureiraToDelete);
       toast.success("A costureira foi removida com sucesso.");
-    } else {
+    } catch {
       setCostureiras(previousCostureiras);
       toast.error("Não foi possível remover a costureira.");
     }
+
+    setDeleteDialogOpen(false);
+    setCostureiraToDelete(null);
   };
 
   const handleClose = () => {
@@ -122,7 +145,11 @@ export function CostureiraManager() {
 
   if (loading) {
     return (
-      <div className="text-center py-8 text-muted-foreground">
+      <div
+        className="text-center py-8 text-muted-foreground"
+        aria-live="polite"
+        aria-busy="true"
+      >
         Carregando...
       </div>
     );
@@ -141,7 +168,7 @@ export function CostureiraManager() {
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button size="sm" onClick={() => setEditingId(null)}>
-                <Plus className="h-4 w-4 mr-2" />
+                <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
                 Adicionar
               </Button>
             </DialogTrigger>
@@ -199,7 +226,10 @@ export function CostureiraManager() {
               >
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                    <UserCircle className="h-6 w-6 text-primary" />
+                    <UserCircle
+                      className="h-6 w-6 text-primary"
+                      aria-hidden="true"
+                    />
                   </div>
                   <span className="font-medium">{costureira.name}</span>
                 </div>
@@ -208,15 +238,20 @@ export function CostureiraManager() {
                     size="sm"
                     variant="ghost"
                     onClick={() => handleEdit(costureira)}
+                    aria-label={`Editar costureira ${costureira.name}`}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => handleDelete(costureira.id)}
+                    onClick={() => handleDeleteClick(costureira.id)}
+                    aria-label={`Excluir costureira ${costureira.name}`}
                   >
-                    <Trash2 className="h-4 w-4 text-destructive" />
+                    <Trash2
+                      className="h-4 w-4 text-destructive"
+                      aria-hidden="true"
+                    />
                   </Button>
                 </div>
               </div>
@@ -224,6 +259,28 @@ export function CostureiraManager() {
           </div>
         )}
       </CardContent>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar remoção</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja remover esta costureira? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setCostureiraToDelete(null)}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Remover
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

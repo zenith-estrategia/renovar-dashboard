@@ -65,3 +65,19 @@ export interface ServicoDisplay {
   status: "pendente" | "em-andamento" | "concluido";
   criadoEm: string;
 }
+
+// Tipo para Serviço com relação de Cliente (usado em queries com join)
+export interface ServicoWithClient extends Servico {
+  clients: {
+    full_name: string;
+  } | null;
+}
+
+// Tipo para atualizações no banco de dados
+export interface ServicoUpdate {
+  service_types?: string[];
+  additional_details?: string;
+  costureira?: string;
+  deadline?: string;
+  status?: "pending" | "in-progress" | "completed";
+}

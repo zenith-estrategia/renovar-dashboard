@@ -8,6 +8,7 @@ import { LogoutButton } from "@/components/logout-button";
 import { createClient } from "@/lib/supabase/server";
 import Image from "next/image";
 import { Toaster } from "@/components/ui/sonner";
+import { Providers } from "@/components/providers";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -83,7 +84,7 @@ export default async function RootLayout({
               !user ? "flex items-center justify-center" : ""
             }`}
           >
-            {children}
+            <Providers>{children}</Providers>
           </main>
 
           {user && (

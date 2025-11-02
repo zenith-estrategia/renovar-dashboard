@@ -84,6 +84,9 @@ export default function LoginPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       disabled={isLoading}
+                      aria-invalid={error ? "true" : "false"}
+                      aria-describedby={error ? "login-error" : undefined}
+                      autoComplete="email"
                     />
                   </div>
                   <div className="grid gap-2">
@@ -95,15 +98,32 @@ export default function LoginPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       disabled={isLoading}
+                      aria-invalid={error ? "true" : "false"}
+                      aria-describedby={error ? "login-error" : undefined}
+                      autoComplete="current-password"
                     />
                   </div>
                   {error && (
-                    <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                    <div
+                      id="login-error"
+                      className="rounded-md bg-destructive/10 p-3 text-sm text-destructive"
+                      role="alert"
+                      aria-live="polite"
+                    >
                       {error}
                     </div>
                   )}
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? "Entrando..." : "Entrar"}
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={isLoading}
+                    aria-busy={isLoading}
+                  >
+                    {isLoading ? (
+                      <span aria-live="polite">Entrando...</span>
+                    ) : (
+                      "Entrar"
+                    )}
                   </Button>
                 </div>
               </form>

@@ -1,0 +1,497 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Renovar Dashboard API",
+    "version": "1.0.0",
+    "description": "API para gestão de clientes, serviços e costureiras da Renovar.",
+    "contact": {
+      "name": "Suporte",
+      "email": "suporte@renovar.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Servidor de desenvolvimento"
+    },
+    {
+      "url": "{protocol}://{host}",
+      "description": "Servidor de produção",
+      "variables": {
+        "protocol": {
+          "default": "https",
+          "enum": ["https", "http"]
+        },
+        "host": {
+          "default": "renovar-dashboard.vercel.app"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "Admin",
+      "description": "Endpoints administrativos para gerenciamento de usuários e permissões"
+    }
+  ],
+  "paths": {
+    "/api/admin/create-user": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Criar novo usuário",
+        "description": "Cria um novo usuário no sistema. Requer permissões de administrador.",
+        "operationId": "createUser",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              },
+              "example": {
+                "email": "usuario@exemplo.com",
+                "password": "SenhaSegura123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Usuário criado com sucesso",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Limite de requisições por janela de tempo"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Requisições restantes na janela atual"
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Timestamp de reset do rate limit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateUserResponse"
+                },
+                "example": {
+                  "success": true,
+                  "user": {
+                    "id": "123e4567-e89b-12d3-a456-426614174000",
+                    "email": "usuario@exemplo.com"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos ou erro na criação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Dados inválidos",
+                  "details": [
+                    {
+                      "field": "email",
+                      "message": "Email inválido"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado - requer permissões de administrador",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Acesso negado. Apenas administradores podem criar usuários."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email já cadastrado no sistema",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Este email já está cadastrado no sistema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições - rate limit excedido",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Segundos até poder fazer nova requisição"
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Limite de requisições (5 por minuto)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Requisições restantes"
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Timestamp de reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitErrorResponse"
+                },
+                "example": {
+                  "error": "Muitas requisições. Tente novamente mais tarde.",
+                  "retryAfter": 60
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno do servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Erro interno do servidor"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/assign-role": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Atribuir role a um usuário",
+        "description": "Atribui uma role (admin, manager, user) a um usuário existente. Requer permissões de administrador.",
+        "operationId": "assignRole",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRoleRequest"
+              },
+              "example": {
+                "userId": "123e4567-e89b-12d3-a456-426614174000",
+                "role": "manager"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Role atribuída com sucesso",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Limite de requisições por janela de tempo (30 por minuto)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Requisições restantes na janela atual"
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Timestamp de reset do rate limit"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignRoleResponse"
+                },
+                "example": {
+                  "success": true,
+                  "user": {
+                    "id": "123e4567-e89b-12d3-a456-426614174000",
+                    "email": "usuario@exemplo.com",
+                    "role": "manager"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos ou erro na atribuição",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Dados inválidos",
+                  "details": [
+                    {
+                      "field": "role",
+                      "message": "Role deve ser 'admin', 'manager' ou 'user'"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Acesso negado - requer permissões de administrador",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Acesso negado. Apenas administradores podem atribuir roles."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas requisições - rate limit excedido",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Segundos até poder fazer nova requisição"
+              },
+              "X-RateLimit-Limit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Limite de requisições (30 por minuto)"
+              },
+              "X-RateLimit-Remaining": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Requisições restantes"
+              },
+              "X-RateLimit-Reset": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Timestamp de reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitErrorResponse"
+                },
+                "example": {
+                  "error": "Muitas requisições. Tente novamente mais tarde.",
+                  "retryAfter": 60
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno do servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": "Erro interno do servidor"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token de autenticação JWT obtido através do Supabase Auth"
+      }
+    },
+    "schemas": {
+      "CreateUserRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "Email do usuário (será convertido para lowercase automaticamente)",
+            "example": "usuario@exemplo.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "description": "Senha do usuário. Deve conter pelo menos 8 caracteres, incluindo uma letra minúscula, uma maiúscula e um número.",
+            "example": "SenhaSegura123"
+          }
+        }
+      },
+      "CreateUserResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "ID único do usuário criado"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "description": "Email do usuário criado"
+              }
+            }
+          }
+        }
+      },
+      "AssignRoleRequest": {
+        "type": "object",
+        "required": ["userId", "role"],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID único do usuário que terá a role atribuída",
+            "example": "123e4567-e89b-12d3-a456-426614174000"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["admin", "manager", "user"],
+            "description": "Role a ser atribuída ao usuário",
+            "example": "manager"
+          }
+        }
+      },
+      "AssignRoleResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": true
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "ID do usuário"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "description": "Email do usuário"
+              },
+              "role": {
+                "type": "string",
+                "enum": ["admin", "manager", "user"],
+                "description": "Role atribuída ao usuário"
+              }
+            }
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Mensagem de erro"
+          },
+          "details": {
+            "type": "array",
+            "description": "Detalhes dos erros de validação (quando aplicável)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "description": "Campo com erro"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Mensagem de erro do campo"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RateLimitErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Mensagem de erro"
+          },
+          "retryAfter": {
+            "type": "number",
+            "description": "Segundos até poder fazer nova requisição"
+          }
+        }
+      }
+    }
+  }
+}
+

@@ -70,10 +70,19 @@ export function AddUserForm() {
               placeholder="usuario@exemplo.com"
               {...register("email")}
               disabled={isSubmitting}
+              aria-invalid={errors.email ? "true" : "false"}
+              aria-describedby={
+                errors.email ? "email-error email-hint" : "email-hint"
+              }
               className={errors.email ? "border-red-500" : ""}
             />
+            <p id="email-hint" className="sr-only">
+              Digite o endereço de email do usuário
+            </p>
             {errors.email && (
-              <p className="text-xs text-red-500">{errors.email.message}</p>
+              <p id="email-error" className="text-xs text-red-500" role="alert">
+                {errors.email.message}
+              </p>
             )}
           </div>
           <div className="space-y-2">
@@ -84,20 +93,40 @@ export function AddUserForm() {
               placeholder="Senha do usuário"
               {...register("password")}
               disabled={isSubmitting}
+              aria-invalid={errors.password ? "true" : "false"}
+              aria-describedby={
+                errors.password
+                  ? "password-error password-hint"
+                  : "password-hint"
+              }
               className={errors.password ? "border-red-500" : ""}
             />
-            {errors.password && (
-              <p className="text-xs text-red-500">{errors.password.message}</p>
-            )}
-            <p className="text-xs text-muted-foreground">
+            <p id="password-hint" className="text-xs text-muted-foreground">
               Mínimo 8 caracteres, com maiúscula, minúscula e número
             </p>
+            {errors.password && (
+              <p
+                id="password-error"
+                className="text-xs text-red-500"
+                role="alert"
+              >
+                {errors.password.message}
+              </p>
+            )}
           </div>
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full"
+            aria-busy={isSubmitting}
+          >
             {isSubmitting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Criando...
+                <Loader2
+                  className="mr-2 h-4 w-4 animate-spin"
+                  aria-hidden="true"
+                />
+                <span aria-live="polite">Criando...</span>
               </>
             ) : (
               "Criar Usuário"

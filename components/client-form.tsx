@@ -3,7 +3,6 @@
 import type React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { storage } from "@/lib/storage";
 import { clienteSchema, type ClienteFormData } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { toast } from "sonner";
+import { useAddCliente } from "@/lib/hooks/use-storage";
 
 interface ClientFormProps {
   onSuccess: () => void;
@@ -32,18 +31,19 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
     resolver: zodResolver(clienteSchema),
   });
 
-  const onSubmit = async (data: ClienteFormData) => {
-    const result = await storage.addCliente({
-      nomeCompleto: data.nomeCompleto,
-      celular: data.celular,
-    });
+  const addCliente = useAddCliente();
 
-    if (result) {
-      toast.success(`${data.nomeCompleto} foi cadastrado com sucesso.`);
+  const onSubmit = async (data: ClienteFormData) => {
+    try {
+      await addCliente.mutateAsync({
+        nomeCompleto: data.nomeCompleto,
+        celular: data.celular,
+      });
+
       reset();
       onSuccess();
-    } else {
-      toast.error("Não foi possível adicionar o cliente. Tente novamente.");
+    } catch (error) {
+      // Erro já é tratado pelo hook
     }
   };
 
@@ -68,10 +68,17 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
               placeholder="Maria Silva"
               {...register("nomeCompleto")}
               disabled={isSubmitting}
+              aria-invalid={errors.nomeCompleto ? "true" : "false"}
+              aria-describedby={
+                errors.nomeCompleto ? "nome-error nome-hint" : "nome-hint"
+              }
               className={errors.nomeCompleto ? "border-red-500" : ""}
             />
+            <p id="nome-hint" className="sr-only">
+              Digite o nome completo do cliente
+            </p>
             {errors.nomeCompleto && (
-              <p className="text-xs text-red-500">
+              <p id="nome-error" className="text-xs text-red-500" role="alert">
                 {errors.nomeCompleto.message}
               </p>
             )}
@@ -86,17 +93,34 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
               {...register("celular")}
               onChange={(e) => formatarCelularInput(e.target.value)}
               disabled={isSubmitting}
+              aria-invalid={errors.celular ? "true" : "false"}
+              aria-describedby={
+                errors.celular
+                  ? "celular-error celular-hint"
+                  : "celular-hint"
+              }
               className={errors.celular ? "border-red-500" : ""}
             />
-            <p className="text-xs text-muted-foreground">
+            <p id="celular-hint" className="text-xs text-muted-foreground">
               Digite apenas números (DDD + número)
             </p>
             {errors.celular && (
-              <p className="text-xs text-red-500">{errors.celular.message}</p>
+              <p
+                id="celular-error"
+                className="text-xs text-red-500"
+                role="alert"
+              >
+                {errors.celular.message}
+              </p>
             )}
           </div>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={isSubmitting}
+            aria-busy={isSubmitting}
+          >
             {isSubmitting ? "Adicionando..." : "Adicionar Cliente"}
           </Button>
         </form>

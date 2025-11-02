@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import type { ServicoDisplay } from "@/lib/types";
-import { storage } from "@/lib/storage";
 import { formatarData, diasRestantes } from "@/lib/utils-date";
 import {
   Card,
@@ -22,68 +21,77 @@ import {
 } from "@/components/ui/select";
 import { Trash2, Clock, CheckCircle2, Circle } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  useServicos,
+  useUpdateServico,
+  useDeleteServico,
+} from "@/lib/hooks/use-storage";
 
 interface ServiceListProps {
   refresh: number;
 }
 
 export function ServiceList({ refresh }: ServiceListProps) {
-  const [servicos, setServicos] = useState<ServicoDisplay[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: servicos = [], isLoading, refetch } = useServicos();
+  const updateServico = useUpdateServico();
+  const deleteServico = useDeleteServico();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [servicoToDelete, setServicoToDelete] = useState<string | null>(null);
 
+  // Refetch quando o refresh mudar
   useEffect(() => {
-    const loadServicos = async () => {
-      setIsLoading(true);
-      const data = await storage.getServicos();
-      setServicos(data);
-      setIsLoading(false);
-    };
-    loadServicos();
-  }, [refresh]);
+    if (refresh > 0) {
+      refetch();
+    }
+  }, [refresh, refetch]);
 
   const handleStatusChange = async (
     id: string,
     status: ServicoDisplay["status"]
   ) => {
-    // Optimistically update UI
-    const previousServicos = [...servicos];
-    setServicos(servicos.map((s) => (s.id === id ? { ...s, status } : s)));
-
-    const success = await storage.updateServico(id, { status });
-    if (success) {
+    try {
+      await updateServico.mutateAsync({ id, updates: { status } });
       toast.success("O status do serviço foi alterado com sucesso.");
-    } else {
-      // Rollback on error
-      setServicos(previousServicos);
-      toast.error("Não foi possível atualizar o status. Tente novamente.");
+    } catch (error) {
+      // Erro já é tratado pelo hook
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (confirm("Tem certeza que deseja excluir este serviço?")) {
-      // Optimistically remove from UI
-      const previousServicos = [...servicos];
-      setServicos(servicos.filter((s) => s.id !== id));
+  const handleDeleteClick = (id: string) => {
+    setServicoToDelete(id);
+    setDeleteDialogOpen(true);
+  };
 
-      const success = await storage.deleteServico(id);
-      if (success) {
-        toast.success("O serviço foi removido com sucesso.");
-      } else {
-        // Rollback on error
-        setServicos(previousServicos);
-        toast.error("Não foi possível excluir o serviço. Tente novamente.");
-      }
+  const handleDeleteConfirm = async () => {
+    if (!servicoToDelete) return;
+
+    try {
+      await deleteServico.mutateAsync(servicoToDelete);
+      setDeleteDialogOpen(false);
+      setServicoToDelete(null);
+    } catch (error) {
+      // Erro já é tratado pelo hook
     }
   };
 
   const getStatusIcon = (status: ServicoDisplay["status"]) => {
     switch (status) {
       case "concluido":
-        return <CheckCircle2 className="h-4 w-4" />;
+        return <CheckCircle2 className="h-4 w-4" aria-hidden="true" />;
       case "em-andamento":
-        return <Clock className="h-4 w-4" />;
+        return <Clock className="h-4 w-4" aria-hidden="true" />;
       default:
-        return <Circle className="h-4 w-4" />;
+        return <Circle className="h-4 w-4" aria-hidden="true" />;
     }
   };
 
@@ -108,7 +116,13 @@ export function ServiceList({ refresh }: ServiceListProps) {
     return (
       <Card>
         <CardContent className="flex items-center justify-center py-12">
-          <p className="text-muted-foreground">Carregando serviços...</p>
+          <p
+            className="text-muted-foreground"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            Carregando serviços...
+          </p>
         </CardContent>
       </Card>
     );
@@ -118,8 +132,11 @@ export function ServiceList({ refresh }: ServiceListProps) {
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-12">
-          <Clock className="h-12 w-12 text-muted-foreground mb-4" />
-          <p className="text-muted-foreground text-center">
+          <Clock
+            className="h-12 w-12 text-muted-foreground mb-4"
+            aria-hidden="true"
+          />
+          <p className="text-muted-foreground text-center" role="status">
             Nenhum serviço cadastrado ainda.
             <br />
             Adicione seu primeiro serviço acima.
@@ -167,10 +184,11 @@ export function ServiceList({ refresh }: ServiceListProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleDelete(servico.id)}
+                  onClick={() => handleDeleteClick(servico.id)}
                   className="text-destructive hover:text-destructive shrink-0"
+                  aria-label={`Excluir serviço de ${servico.clienteNome}`}
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
 
@@ -191,7 +209,10 @@ export function ServiceList({ refresh }: ServiceListProps) {
                     )
                   }
                 >
-                  <SelectTrigger className="w-full sm:w-[180px]">
+                  <SelectTrigger
+                    className="w-full sm:w-[180px]"
+                    aria-label={`Alterar status do serviço de ${servico.clienteNome}`}
+                  >
                     <div className="flex items-center gap-2">
                       {getStatusIcon(servico.status)}
                       <SelectValue />
@@ -200,19 +221,19 @@ export function ServiceList({ refresh }: ServiceListProps) {
                   <SelectContent>
                     <SelectItem value="pendente">
                       <div className="flex items-center gap-2">
-                        <Circle className="h-4 w-4" />
+                        <Circle className="h-4 w-4" aria-hidden="true" />
                         Pendente
                       </div>
                     </SelectItem>
                     <SelectItem value="em-andamento">
                       <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4" />
+                        <Clock className="h-4 w-4" aria-hidden="true" />
                         Em Andamento
                       </div>
                     </SelectItem>
                     <SelectItem value="concluido">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="h-4 w-4" />
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         Concluído
                       </div>
                     </SelectItem>
@@ -223,6 +244,28 @@ export function ServiceList({ refresh }: ServiceListProps) {
           ))}
         </div>
       </CardContent>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir este serviço? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setServicoToDelete(null)}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

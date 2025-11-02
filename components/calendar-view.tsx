@@ -239,19 +239,30 @@ export function CalendarView({ refresh }: CalendarViewProps) {
               </CardDescription>
             </div>
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon" onClick={goToPreviousMonth}>
-                <ChevronLeft className="h-4 w-4" />
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={goToPreviousMonth}
+                aria-label="Mês anterior"
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={goToToday}
                 className="hidden md:flex bg-transparent"
+                aria-label="Ir para hoje"
               >
                 Hoje
               </Button>
-              <Button variant="outline" size="icon" onClick={goToNextMonth}>
-                <ChevronRight className="h-4 w-4" />
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={goToNextMonth}
+                aria-label="Próximo mês"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>

@@ -1,12 +1,17 @@
 "use client";
 
 import type React from "react";
-import { useState, useEffect } from "react";
-import type { ClienteDisplay, Costureira } from "@/lib/types";
+import { useState } from "react";
+import type { ClienteDisplay } from "@/lib/types";
 import { TIPOS_SERVICO } from "@/lib/types";
-import { storage } from "@/lib/storage";
 import { calcularPrazoDefault } from "@/lib/utils-date";
 import { servicoSchema } from "@/lib/schemas";
+import {
+  useCostureiras,
+  useSearchClientes,
+  useAddServico,
+} from "@/lib/hooks/use-storage";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,55 +48,25 @@ interface ServiceFormProps {
 
 export function ServiceForm({ onSuccess }: ServiceFormProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<ClienteDisplay[]>([]);
   const [selectedCliente, setSelectedCliente] = useState<ClienteDisplay | null>(
     null
   );
-  const [isSearching, setIsSearching] = useState(false);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [tiposServico, setTiposServico] = useState<string[]>([]);
   const [detalhesAdicionais, setDetalhesAdicionais] = useState("");
   const [costureira, setCostureira] = useState<string>("");
-  const [costureiras, setCostureiras] = useState<Costureira[]>([]);
   const [prazo, setPrazo] = useState(calcularPrazoDefault());
+  const addServico = useAddServico();
 
-  useEffect(() => {
-    let cancelled = false;
+  // Debounce da busca para evitar queries excessivas
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
-    (async () => {
-      try {
-        const data = await storage.getCostureiras();
-        if (!cancelled) {
-          setCostureiras(data);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error("Error loading costureiras:", error);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    const searchClientes = async () => {
-      if (searchQuery.trim().length < 2) {
-        setSearchResults([]);
-        return;
-      }
-
-      setIsSearching(true);
-      const results = await storage.searchClientes(searchQuery);
-      setSearchResults(results);
-      setIsSearching(false);
-    };
-
-    const timeoutId = setTimeout(searchClientes, 300);
-    return () => clearTimeout(timeoutId);
-  }, [searchQuery]);
+  // Hooks do React Query
+  const { data: costureiras = [] } = useCostureiras();
+  const { data: searchResults = [], isLoading: isSearching } =
+    useSearchClientes(
+      debouncedSearchQuery.trim().length >= 2 ? debouncedSearchQuery.trim() : ""
+    );
 
   const toggleTipoServico = (tipo: string) => {
     setTiposServico((prev) =>
@@ -118,16 +93,15 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
       return;
     }
 
-    const result = await storage.addServico({
-      clienteId: validation.data.clienteId,
-      tiposServico: validation.data.tiposServico,
-      detalhesAdicionais: validation.data.detalhesAdicionais || "",
-      costureira: validation.data.costureira || undefined,
-      prazo: validation.data.prazo,
-    });
+    try {
+      await addServico.mutateAsync({
+        clienteId: validation.data.clienteId,
+        tiposServico: validation.data.tiposServico,
+        detalhesAdicionais: validation.data.detalhesAdicionais || "",
+        costureira: validation.data.costureira || undefined,
+        prazo: validation.data.prazo,
+      });
 
-    if (result) {
-      toast.success("Serviço adicionado com sucesso!");
       setSelectedCliente(null);
       setSearchQuery("");
       setTiposServico([]);
@@ -135,16 +109,14 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
       setCostureira("");
       setPrazo(calcularPrazoDefault());
       onSuccess();
-    } else {
-      toast.error("Erro ao adicionar serviço. Tente novamente.");
+    } catch (error) {
+      // Erro já é tratado pelo hook
     }
   };
 
   const handleClientCreated = () => {
     setShowCreateDialog(false);
-    if (searchQuery.trim()) {
-      storage.searchClientes(searchQuery).then(setSearchResults);
-    }
+    // A busca será atualizada automaticamente pelo React Query
   };
 
   return (
@@ -161,20 +133,43 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
             <div className="space-y-2">
               <Label htmlFor="busca-cliente">Buscar Cliente</Label>
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
                 <Input
                   id="busca-cliente"
+                  type="search"
                   placeholder="Digite nome ou celular..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
+                  aria-describedby="busca-cliente-hint"
+                  aria-expanded={debouncedSearchQuery.trim().length >= 2}
+                  aria-controls={
+                    debouncedSearchQuery.trim().length >= 2
+                      ? "busca-resultados"
+                      : undefined
+                  }
                 />
+                <p id="busca-cliente-hint" className="sr-only">
+                  Digite pelo menos 2 caracteres para buscar clientes
+                </p>
               </div>
 
-              {searchQuery.trim().length >= 2 && (
-                <div className="mt-2 rounded-md border bg-background">
+              {debouncedSearchQuery.trim().length >= 2 && (
+                <div
+                  id="busca-resultados"
+                  className="mt-2 rounded-md border bg-background"
+                  role="listbox"
+                  aria-label="Resultados da busca de clientes"
+                >
                   {isSearching ? (
-                    <div className="p-4 text-center text-sm text-muted-foreground">
+                    <div
+                      className="p-4 text-center text-sm text-muted-foreground"
+                      aria-live="polite"
+                      aria-busy="true"
+                    >
                       Buscando...
                     </div>
                   ) : searchResults.length > 0 ? (
@@ -183,14 +178,18 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                         <button
                           key={cliente.id}
                           type="button"
+                          role="option"
+                          aria-label={`Selecionar cliente ${cliente.nomeCompleto}, telefone ${cliente.celular}`}
                           onClick={() => {
                             setSelectedCliente(cliente);
                             setSearchQuery("");
-                            setSearchResults([]);
                           }}
                           className="flex w-full items-center gap-3 border-b p-3 text-left transition-colors last:border-0 hover:bg-accent"
                         >
-                          <User className="h-4 w-4 text-muted-foreground" />
+                          <User
+                            className="h-4 w-4 text-muted-foreground"
+                            aria-hidden="true"
+                          />
                           <div className="flex-1">
                             <p className="font-medium">
                               {cliente.nomeCompleto}
@@ -204,7 +203,10 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                     </div>
                   ) : (
                     <div className="p-4">
-                      <p className="text-center text-sm text-muted-foreground">
+                      <p
+                        className="text-center text-sm text-muted-foreground"
+                        role="status"
+                      >
                         Nenhum cliente encontrado
                       </p>
                       <Button
@@ -214,7 +216,7 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                         className="mt-2 w-full bg-transparent"
                         onClick={() => setShowCreateDialog(true)}
                       >
-                        <Plus className="mr-2 h-4 w-4" />
+                        <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
                         Criar Novo Cliente
                       </Button>
                     </div>
@@ -223,8 +225,15 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
               )}
 
               {selectedCliente && (
-                <div className="mt-2 flex items-center gap-3 rounded-md border bg-accent/50 p-3">
-                  <User className="h-4 w-4 text-muted-foreground" />
+                <div
+                  className="mt-2 flex items-center gap-3 rounded-md border bg-accent/50 p-3"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <User
+                    className="h-4 w-4 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   <div className="flex-1">
                     <p className="font-medium">
                       {selectedCliente.nomeCompleto}
@@ -238,6 +247,7 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                     variant="ghost"
                     size="sm"
                     onClick={() => setSelectedCliente(null)}
+                    aria-label="Alterar cliente selecionado"
                   >
                     Alterar
                   </Button>
@@ -279,8 +289,9 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                 value={detalhesAdicionais}
                 onChange={(e) => setDetalhesAdicionais(e.target.value)}
                 rows={3}
+                aria-describedby="detalhes-hint"
               />
-              <p className="text-xs text-muted-foreground">
+              <p id="detalhes-hint" className="text-xs text-muted-foreground">
                 Opcional - informações extras sobre o serviço
               </p>
             </div>
@@ -312,8 +323,9 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                 value={prazo}
                 onChange={(e) => setPrazo(e.target.value)}
                 required
+                aria-describedby="prazo-hint"
               />
-              <p className="text-xs text-muted-foreground">
+              <p id="prazo-hint" className="text-xs text-muted-foreground">
                 Prazo padrão: 1 semana a partir de hoje
               </p>
             </div>
@@ -322,9 +334,26 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
               type="submit"
               className="w-full"
               disabled={!selectedCliente || tiposServico.length === 0}
+              aria-describedby={
+                !selectedCliente
+                  ? "submit-hint-cliente"
+                  : tiposServico.length === 0
+                  ? "submit-hint-tipo"
+                  : undefined
+              }
             >
               Adicionar Serviço
             </Button>
+            {!selectedCliente && (
+              <p id="submit-hint-cliente" className="sr-only">
+                Selecione um cliente para continuar
+              </p>
+            )}
+            {selectedCliente && tiposServico.length === 0 && (
+              <p id="submit-hint-tipo" className="sr-only">
+                Selecione pelo menos um tipo de serviço para continuar
+              </p>
+            )}
           </form>
         </CardContent>
       </Card>

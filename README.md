@@ -291,7 +291,7 @@ renovar-dashboard/
 ├── docs/                  # Documentação adicional
 │   └── BACKUPS_E_ROLLBACK.md  # Guia de backups e rollback
 ├── public/                # Arquivos estáticos
-├── middleware.ts          # Next.js middleware
+├── proxy.ts               # Next.js proxy (request interception)
 ├── next.config.ts         # Configuração do Next.js
 ├── tsconfig.json          # Configuração do TypeScript
 └── package.json           # Dependências do projeto

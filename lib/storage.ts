@@ -14,6 +14,7 @@ import {
   StorageWriteError,
   StorageDeleteError,
 } from "./errors";
+import { ValidationError } from "./errors";
 
 // Funções auxiliares para converter entre DB e Display
 function clienteToDisplay(cliente: Cliente): ClienteDisplay {
@@ -55,6 +56,7 @@ export const storage = {
     const { data, error } = await supabase
       .from("clients")
       .select("*")
+      .is("deleted_at", null)
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -79,6 +81,7 @@ export const storage = {
     const { data, error } = await supabase
       .from("clients")
       .select("*")
+      .is("deleted_at", null)
       .or(orClause)
       .order("created_at", { ascending: false });
 
@@ -103,6 +106,32 @@ export const storage = {
     celular: string;
   }): Promise<ClienteDisplay> => {
     const supabase = createClient();
+
+    // Verificação de unicidade por celular antes de inserir
+    const { data: existing, error: existsError } = await supabase
+      .from("clients")
+      .select("id")
+      .eq("phone", cliente.celular)
+      .limit(1)
+      .maybeSingle();
+
+    if (existsError) {
+      logError("Erro ao verificar celular existente", existsError, {
+        operation: "addCliente",
+        check: "phone_exists",
+        cliente,
+      });
+      // Não impede o fluxo; a constraint única no DB cobrirá duplicados
+    }
+
+    if (existing) {
+      throw new ValidationError(
+        "Já existe um cliente cadastrado com este celular.",
+        "celular",
+        cliente.celular
+      );
+    }
+
     const { data, error } = await supabase
       .from("clients")
       .insert({
@@ -117,12 +146,18 @@ export const storage = {
         operation: "addCliente",
         cliente,
       });
-      throw new StorageWriteError(
-        "Falha ao adicionar cliente",
-        "addCliente",
-        error,
-        { cliente }
-      );
+      // Trata erro de violação de unicidade do banco
+      const message = (typeof error === "object" && error && (error as any).message) || "";
+      if (message && /duplicate key|unique constraint/i.test(message)) {
+        throw new ValidationError(
+          "Já existe um cliente cadastrado com este celular.",
+          "celular",
+          cliente.celular
+        );
+      }
+      throw new StorageWriteError("Falha ao adicionar cliente", "addCliente", error, {
+        cliente,
+      });
     }
 
     if (!data) {
@@ -139,7 +174,10 @@ export const storage = {
 
   deleteCliente: async (id: string): Promise<void> => {
     const supabase = createClient();
-    const { error } = await supabase.from("clients").delete().eq("id", id);
+    const { error } = await supabase
+      .from("clients")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", id);
 
     if (error) {
       logError("Erro ao deletar cliente", error, {
@@ -263,11 +301,12 @@ export const storage = {
       .select(
         `
         *,
-        clients (
+        clients!inner (
           full_name
         )
       `
       )
+      .is("clients.deleted_at", null)
       .order("deadline", { ascending: true });
 
     if (error) {
@@ -298,6 +337,7 @@ export const storage = {
       .from("clients")
       .select("full_name")
       .eq("id", servico.clienteId)
+      .is("deleted_at", null)
       .single();
 
     if (clientError) {
@@ -306,6 +346,14 @@ export const storage = {
         clienteId: servico.clienteId,
       });
       // Não falhamos aqui, apenas usamos nome padrão
+    }
+
+    if (!clientData) {
+      throw new ValidationError(
+        "Não é possível adicionar serviço para um cliente inexistente ou arquivado.",
+        "clienteId",
+        servico.clienteId
+      );
     }
 
     const { data, error } = await supabase

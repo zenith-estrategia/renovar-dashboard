@@ -30,6 +30,10 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
     control,
   } = useForm<ClienteFormData>({
     resolver: zodResolver(clienteSchema),
+    defaultValues: {
+      nomeCompleto: "",
+      celular: "",
+    },
   });
 
   const addCliente = useAddCliente();
@@ -99,6 +103,7 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
             <Controller
               name="celular"
               control={control}
+              defaultValue=""
               render={({ field }) => (
                 <Input
                   id="celular"

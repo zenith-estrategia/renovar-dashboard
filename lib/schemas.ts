@@ -3,12 +3,14 @@ import { z } from "zod";
 // Schema para validação de cliente
 export const clienteSchema = z.object({
   nomeCompleto: z
-    .string()
+    .string({ required_error: "Nome é obrigatório" })
     .min(2, "Nome deve ter pelo menos 2 caracteres")
     .max(100, "Nome deve ter no máximo 100 caracteres")
     .regex(/^[a-zA-ZÀ-ÿ\s]+$/, "Nome deve conter apenas letras e espaços"),
   celular: z
-    .string()
+    .string({ required_error: "Celular é obrigatório" })
+    .min(10, "Celular deve ter pelo menos 10 dígitos")
+    .max(11, "Celular deve ter no máximo 11 dígitos")
     .regex(/^\d{10,11}$/, "Celular deve conter 10 ou 11 dígitos")
     .transform((val) => val.replace(/\D/g, "")), // Remove caracteres não numéricos
 });
@@ -41,11 +43,7 @@ export const servicoSchema = z.object({
 
 // Schema para validação de usuário (email e senha)
 export const userSchema = z.object({
-  email: z
-    .string()
-    .email("Email inválido")
-    .toLowerCase()
-    .trim(),
+  email: z.string().email("Email inválido").toLowerCase().trim(),
   password: z
     .string()
     .min(8, "Senha deve ter pelo menos 8 caracteres")
@@ -69,4 +67,3 @@ export type ClienteFormData = z.infer<typeof clienteSchema>;
 export type ServicoFormData = z.infer<typeof servicoSchema>;
 export type UserFormData = z.infer<typeof userSchema>;
 export type CostureiraFormData = z.infer<typeof costureiraSchema>;
-

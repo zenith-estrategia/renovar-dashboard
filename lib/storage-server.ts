@@ -104,11 +104,12 @@ export const storageServer = {
           .select(
             `
             *,
-            clients (
+            clients!inner (
               full_name
             )
           `
           )
+          .is("clients.deleted_at", null)
           .order("deadline", { ascending: true });
 
         if (error) {

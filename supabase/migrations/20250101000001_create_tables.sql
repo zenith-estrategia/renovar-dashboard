@@ -2,15 +2,18 @@
 create table if not exists public.clients (
   id uuid primary key default gen_random_uuid(),
   full_name text not null,
-  phone text not null,
-  created_at timestamp with time zone default now()
+  phone text not null unique,
+  created_at timestamp with time zone default now(),
+  deleted_at timestamp with time zone
 );
 
 -- Criar tabela de serviços
 create table if not exists public.services (
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.clients(id) on delete cascade,
-  description text not null,
+  service_types text[] not null,
+  additional_details text,
+  costureira text,
   deadline timestamp with time zone not null,
   status text not null default 'pending',
   created_at timestamp with time zone default now()
@@ -19,8 +22,9 @@ create table if not exists public.services (
 -- Criar índices para melhor performance
 create index if not exists idx_services_client_id on public.services(client_id);
 create index if not exists idx_services_deadline on public.services(deadline);
-create index if not exists idx_clients_phone on public.clients(phone);
+create index if not exists idx_services_status on public.services(status);
 create index if not exists idx_clients_name on public.clients(full_name);
+create index if not exists idx_clients_deleted_at on public.clients(deleted_at);
 
 -- Habilitar RLS (Row Level Security)
 alter table public.clients enable row level security;

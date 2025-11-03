@@ -25,9 +25,12 @@ export function calcularPrazoDefault(): string {
 export function formatarCelular(celular: string): string {
   const numeros = celular.replace(/\D/g, "");
   if (numeros.length === 11) {
-    return `(${numeros.slice(0, 2)}) ${numeros.slice(2, 7)}-${numeros.slice(
-      7
-    )}`;
+    // (xx) x xxxx-xxxx
+    return `(${numeros.slice(0, 2)}) ${numeros.slice(2, 3)} ${numeros.slice(3, 7)}-${numeros.slice(7)}`;
+  }
+  if (numeros.length === 10) {
+    // (xx) xxxx-xxxx
+    return `(${numeros.slice(0, 2)}) ${numeros.slice(2, 6)}-${numeros.slice(6)}`;
   }
   return celular;
 }

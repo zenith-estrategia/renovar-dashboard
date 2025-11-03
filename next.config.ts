@@ -29,6 +29,11 @@ const nextConfig: NextConfig = {
             key: "X-DNS-Prefetch-Control",
             value: "on",
           },
+          // Força HTTPS em navegadores com HSTS
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains; preload",
+          },
           {
             key: "X-Frame-Options",
             value: "DENY",
@@ -45,12 +50,24 @@ const nextConfig: NextConfig = {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",
           },
+          // Isolamento de contexto para mitigar ataques cross-origin
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin",
+          },
+          {
+            key: "Cross-Origin-Resource-Policy",
+            value: "same-origin",
+          },
+          // Avaliar necessidade antes de exigir COEP (pode impactar recursos externos)
+          // { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
           // Content Security Policy
           {
             key: "Content-Security-Policy",
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.sentry-cdn.com",
+              // Evitar 'unsafe-eval'. Inline permitido apenas enquanto não migramos para nonce/hash
+              "script-src 'self' 'unsafe-inline' https://js.sentry-cdn.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com",
               "img-src 'self' data: https: blob:",

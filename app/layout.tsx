@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import Image from "next/image";
 import { Toaster } from "@/components/ui/sonner";
 import { Providers } from "@/components/providers";
+import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -45,7 +46,7 @@ export default async function RootLayout({
   } = await supabase.auth.getUser();
 
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
       <body className={inter.className}>
         <div className="min-h-screen bg-background flex flex-col">
           {user && (
@@ -85,6 +86,7 @@ export default async function RootLayout({
             }`}
           >
             <Providers>{children}</Providers>
+            <Analytics />
           </main>
 
           {user && (

@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { clienteSchema, type ClienteFormData } from "@/lib/schemas";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAddCliente } from "@/lib/hooks/use-storage";
+import { formatarCelular } from "@/lib/utils-date";
 
 interface ClientFormProps {
   onSuccess: () => void;
@@ -26,7 +27,7 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
     handleSubmit,
     formState: { errors, isSubmitting },
     reset,
-    setValue,
+    control,
   } = useForm<ClienteFormData>({
     resolver: zodResolver(clienteSchema),
   });
@@ -42,14 +43,9 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
 
       reset();
       onSuccess();
-    } catch (error) {
+    } catch {
       // Erro já é tratado pelo hook
     }
-  };
-
-  const formatarCelularInput = (valor: string) => {
-    const numeros = valor.replace(/\D/g, "").slice(0, 11);
-    setValue("celular", numeros, { shouldValidate: true });
   };
 
   return (
@@ -86,24 +82,33 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
 
           <div className="space-y-2">
             <Label htmlFor="celular">Celular</Label>
-            <Input
-              id="celular"
-              type="tel"
-              placeholder="11999999999"
-              {...register("celular")}
-              onChange={(e) => formatarCelularInput(e.target.value)}
-              disabled={isSubmitting}
-              aria-invalid={errors.celular ? "true" : "false"}
-              aria-describedby={
-                errors.celular
-                  ? "celular-error celular-hint"
-                  : "celular-hint"
-              }
-              className={errors.celular ? "border-red-500" : ""}
+            <Controller
+              name="celular"
+              control={control}
+              render={({ field }) => (
+                <Input
+                  id="celular"
+                  type="tel"
+                  placeholder="(17) 9 9999-9999"
+                  value={formatarCelular(field.value || "")}
+                  onChange={(e) => {
+                    const numerosSomente = e.target.value
+                      .replace(/\D/g, "")
+                      .slice(0, 11);
+                    field.onChange(numerosSomente);
+                  }}
+                  onBlur={field.onBlur}
+                  disabled={isSubmitting}
+                  aria-invalid={errors.celular ? "true" : "false"}
+                  aria-describedby={
+                    errors.celular
+                      ? "celular-error celular-hint"
+                      : "celular-hint"
+                  }
+                  className={errors.celular ? "border-red-500" : ""}
+                />
+              )}
             />
-            <p id="celular-hint" className="text-xs text-muted-foreground">
-              Digite apenas números (DDD + número)
-            </p>
             {errors.celular && (
               <p
                 id="celular-error"

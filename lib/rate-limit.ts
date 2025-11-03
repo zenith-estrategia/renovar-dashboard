@@ -7,6 +7,8 @@ const redis = new Redis({
   token: process.env.UPSTASH_REDIS_REST_TOKEN || "",
 });
 
+const isProduction = process.env.NODE_ENV === "production";
+
 /**
  * Rate limiter padrão para rotas de API
  * Limita: 100 requisições por 10 segundos por IP
@@ -69,20 +71,24 @@ export async function checkRateLimit(
   identifier: string
 ): Promise<{ success: boolean; limit: number; remaining: number; reset: number } | null> {
   try {
+    // Se credenciais não estiverem configuradas em produção, falhar fechado
+    if (
+      isProduction && (
+        !process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN
+      )
+    ) {
+      return { success: false, limit: 0, remaining: 0, reset: Date.now() + 60000 };
+    }
     const result = await ratelimit.limit(identifier);
     return result;
   } catch (error) {
-    // Se houver erro na conexão com Redis, permitimos a requisição
-    // mas logamos o erro para monitoramento
+    // Em produção, falhar fechado para proteger rotas sensíveis
     console.error("Rate limit error:", error);
-    // Em produção, você pode querer retornar um erro aqui
-    // Por enquanto, permitimos a requisição em caso de falha
-    return {
-      success: true,
-      limit: 100,
-      remaining: 99,
-      reset: Date.now() + 10000,
-    };
+    if (isProduction) {
+      return { success: false, limit: 0, remaining: 0, reset: Date.now() + 60000 };
+    }
+    // Em desenvolvimento, permitir seguir para não bloquear fluxo
+    return { success: true, limit: 100, remaining: 99, reset: Date.now() + 10000 };
   }
 }
 

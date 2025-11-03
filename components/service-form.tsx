@@ -4,7 +4,7 @@ import type React from "react";
 import { useState } from "react";
 import type { ClienteDisplay } from "@/lib/types";
 import { TIPOS_SERVICO } from "@/lib/types";
-import { calcularPrazoDefault } from "@/lib/utils-date";
+import { calcularPrazoDefault, formatarCelular } from "@/lib/utils-date";
 import { servicoSchema } from "@/lib/schemas";
 import {
   useCostureiras,
@@ -179,7 +179,7 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                           key={cliente.id}
                           type="button"
                           role="option"
-                          aria-label={`Selecionar cliente ${cliente.nomeCompleto}, telefone ${cliente.celular}`}
+                          aria-label={`Selecionar cliente ${cliente.nomeCompleto}, telefone ${formatarCelular(cliente.celular)}`}
                           onClick={() => {
                             setSelectedCliente(cliente);
                             setSearchQuery("");
@@ -195,7 +195,7 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                               {cliente.nomeCompleto}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                              {cliente.celular}
+                              {formatarCelular(cliente.celular)}
                             </p>
                           </div>
                         </button>
@@ -239,7 +239,7 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
                       {selectedCliente.nomeCompleto}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      {selectedCliente.celular}
+                      {formatarCelular(selectedCliente.celular)}
                     </p>
                   </div>
                   <Button

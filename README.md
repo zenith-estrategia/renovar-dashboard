@@ -75,10 +75,10 @@ bun install
 
 ### 3. Configurar Variáveis de Ambiente
 
-Copie o arquivo `.env.example` para `.env.local` (ou `.env`):
+Copie o arquivo `env.example` (ou `.env.example` se existir) para `.env.local` (ou `.env`):
 
 ```bash
-cp .env.example .env.local
+cp env.example .env.local
 ```
 
 Edite o arquivo `.env.local` e configure as variáveis necessárias (veja seção [Configuração](#configuração)).
@@ -90,13 +90,18 @@ Edite o arquivo `.env.local` e configure as variáveis necessárias (veja seçã
 Crie um arquivo `.env.local` na raiz do projeto com as seguintes variáveis:
 
 ```env
+# App
+NODE_ENV=development
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=sua-url-do-supabase
 NEXT_PUBLIC_SUPABASE_ANON_KEY=sua-chave-anon-do-supabase
 SUPABASE_SERVICE_ROLE_KEY=sua-chave-service-role-do-supabase
 
 # Sentry (Opcional - para monitoramento de erros)
-NEXT_PUBLIC_SENTRY_DSN=sua-dsn-do-sentry
+NEXT_PUBLIC_SENTRY_DSN=sua-dsn-publica
+SENTRY_DSN=sua-dsn-servidor
 SENTRY_AUTH_TOKEN=seu-token-do-sentry
 SENTRY_ORG=nunes-fd
 SENTRY_PROJECT=renovar-dashboard

@@ -71,10 +71,15 @@ export const storage = {
 
   searchClientes: async (query: string): Promise<ClienteDisplay[]> => {
     const supabase = createClient();
+    const digits = query.replace(/[^0-9]/g, "");
+    const phoneClause = digits
+      ? `phone.ilike.%${query}%,phone.ilike.%${digits}%`
+      : `phone.ilike.%${query}%`;
+    const orClause = `full_name.ilike.%${query}%,${phoneClause}`;
     const { data, error } = await supabase
       .from("clients")
       .select("*")
-      .or(`full_name.ilike.%${query}%,phone.ilike.%${query}%`)
+      .or(orClause)
       .order("created_at", { ascending: false });
 
     if (error) {

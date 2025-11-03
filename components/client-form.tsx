@@ -15,7 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAddCliente } from "@/lib/hooks/use-storage";
-import { formatarCelular } from "@/lib/utils-date";
+import { Loader2 } from "lucide-react";
 
 interface ClientFormProps {
   onSuccess: () => void;
@@ -33,6 +33,20 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
   });
 
   const addCliente = useAddCliente();
+
+  const formatarCelularParcial = (valor: string): string => {
+    const numeros = (valor || "").replace(/\D/g, "").slice(0, 11);
+    const ddd = numeros.slice(0, 2);
+    const nono = numeros.slice(2, 3);
+    const parte1 = numeros.slice(3, 7);
+    const parte2 = numeros.slice(7, 11);
+
+    if (numeros.length === 0) return "";
+    if (numeros.length <= 2) return `(${ddd}`;
+    if (numeros.length === 3) return `(${ddd}) ${nono}`;
+    if (numeros.length <= 7) return `(${ddd}) ${nono} ${parte1}`;
+    return `(${ddd}) ${nono} ${parte1}-${parte2}`;
+  };
 
   const onSubmit = async (data: ClienteFormData) => {
     try {
@@ -90,7 +104,7 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
                   id="celular"
                   type="tel"
                   placeholder="(17) 9 9999-9999"
-                  value={formatarCelular(field.value || "")}
+                  value={formatarCelularParcial(field.value || "")}
                   onChange={(e) => {
                     const numerosSomente = e.target.value
                       .replace(/\D/g, "")
@@ -122,11 +136,23 @@ export function ClientForm({ onSuccess }: ClientFormProps) {
 
           <Button
             type="submit"
-            className="w-full"
+            className={`w-full ${
+              isSubmitting ? "cursor-not-allowed" : "cursor-pointer"
+            }`}
             disabled={isSubmitting}
             aria-busy={isSubmitting}
           >
-            {isSubmitting ? "Adicionando..." : "Adicionar Cliente"}
+            {isSubmitting ? (
+              <>
+                <Loader2
+                  className="mr-2 h-4 w-4 animate-spin"
+                  aria-hidden="true"
+                />
+                <span aria-live="polite">Adicionando...</span>
+              </>
+            ) : (
+              "Adicionar Cliente"
+            )}
           </Button>
         </form>
       </CardContent>

@@ -258,7 +258,7 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
             <div className="space-y-3">
               <Label>Tipos de Serviço *</Label>
               <div className="grid grid-cols-2 gap-3">
-                {TIPOS_SERVICO.map((tipo) => (
+                {TIPOS_SERVICO.slice().sort((a, b) => a.localeCompare(b)).map((tipo) => (
                   <div key={tipo} className="flex items-center space-x-2">
                     <Checkbox
                       id={`tipo-${tipo}`}
@@ -298,21 +298,39 @@ export function ServiceForm({ onSuccess }: ServiceFormProps) {
 
             <div className="space-y-2">
               <Label htmlFor="costureira">Costureira Responsável</Label>
-              <Select value={costureira} onValueChange={setCostureira}>
+              <Select
+                value={costureira}
+                onValueChange={setCostureira}
+                disabled={costureiras.length === 0}
+              >
                 <SelectTrigger id="costureira">
-                  <SelectValue placeholder="Selecione uma costureira (opcional)" />
+                  <SelectValue
+                    placeholder={
+                      costureiras.length === 0
+                        ? "Nenhuma costureira cadastrada"
+                        : "Selecione uma costureira (opcional)"
+                    }
+                  />
                 </SelectTrigger>
-                <SelectContent>
-                  {costureiras.map((c) => (
-                    <SelectItem key={c.id} value={c.name}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
+                {costureiras.length > 0 && (
+                  <SelectContent>
+                    {costureiras.map((c) => (
+                      <SelectItem key={c.id} value={c.name}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                )}
               </Select>
-              <p className="text-xs text-muted-foreground">
-                Opcional - atribua o serviço a uma costureira
-              </p>
+              {costureiras.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Cadastre uma costureira para poder atribuir serviços.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Opcional - atribua o serviço a uma costureira
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">

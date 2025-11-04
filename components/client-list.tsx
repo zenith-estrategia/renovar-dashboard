@@ -108,6 +108,8 @@ export function ClientList({ refresh }: ClientListProps) {
     }
   };
 
+  const isDeleting = deleteCliente.isPending;
+
   // Render control moved below to keep hooks at top-level
 
   const fonteDados = debouncedSearch.length >= 2 ? searchResults : clientes;
@@ -457,14 +459,19 @@ export function ClientList({ refresh }: ClientListProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setClienteToDelete(null)}>
+            <AlertDialogCancel
+              onClick={() => setClienteToDelete(null)}
+              disabled={isDeleting}
+              className="cursor-pointer disabled:cursor-not-allowed"
+            >
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteConfirm}
-              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={isDeleting}
+              className="bg-destructive text-white hover:bg-destructive/90 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              Excluir
+              {isDeleting ? "Excluindo..." : "Excluir"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
